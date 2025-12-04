@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatório Fotográfico</title>
+    <!-- Carrega o Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carrega a fonte Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Ícones (para os botões) -->
+    <script src="https://unpkg.com/lucide@0.363.0/dist/umd/lucide.min.js"></script>
+
+    <style>
+        /* Estilos personalizados */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* --- ESTILOS DE IMPRESSÃO (CRÍTICOS) --- */
+        @media print {
+            @page {
+                margin: 1cm;
+                size: A4;
+            }
+
+            /* 1. ESCONDER O APP E BOTÕES */
+            #app-container, .no-print, button {
+                display: none !important;
+            }
+            
+            /* 2. MOSTRAR APENAS O RELATÓRIO */
+            body {
+                background-color: white;
+                margin: 0;
+                padding: 0;
+                -webkit-print-color-adjust: exact;
+            }
+            
+            #report-modal {
+                position: absolute;
+                display: block !important;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: auto;
+                background: white;
+                z-index: 9999;
+                padding: 0;
+                overflow: visible;
+            }
+
+            #report-content {
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+            }
+
+            /* 3. CONTROLE DE QUEBRA DE PÁGINA */
+            .page-break {
+                break-before: page;
+                page-break-before: always;
+                display: block;
+                height: 0;
+            }
+
+            /* Estilo da Página Impressa */
+            .print-page {
+                width: 100%;
+                height: 277mm; /* Altura aproximada util A4 */
+                position: relative;
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* Grid de Fotos (2 colunas) */
+            .report-grid {
+                display: grid !important;
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 20px !important;
+                margin-top: 20px;
+            }
+
+            /* Item Individual */
+            .report-item {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                border: 1px solid #ddd;
+                padding: 10px;
+                border-radius: 8px;
+            }
+
+            /* Imagem Quadrada */
+            .report-img-square {
+                width: 100%;
+                aspect-ratio: 1 / 1 !important;
+                object-fit: cover !important;
+                border: 1px solid #eee;
+                margin-bottom: 10px;
+                display: block;
+            }
+
+            /* Texto */
+            .report-note {
+                font-size: 12px;
+                color: #000;
+                line-height: 1.4;
+            }
+
+            /* Rodapé em cada página */
+            .page-footer {
+                margin-top: auto;
+                padding-top: 10px;
+                border-top: 1px solid #eee;
+                display: flex;
+                justify-content: space-between;
+                font-size: 10px;
+                color: #666;
+                position: absolute;
+                bottom: 0;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen text-gray-900">
+
+    <!-- Container Principal do App -->
+    <div id="app-container" class="max-w-3xl mx-auto p-4 md:p-8 space-y-6">
+        <header class="text-center">
+            <!-- LOGO DO GOOGLE DRIVE (Link convertido para visualização direta) -->
+            <img src="https://drive.google.com/uc?export=view&id=1hnpcHMBOP78kcx4epYaIzxIB6gpspQwf" alt="Logo da Empresa" class="mx-auto h-20 w-auto mb-4 object-contain">
+
+            <h1 class="text-3xl font-bold text-gray-800">Relatório Fotográfico</h1>
+            <p class="text-gray-600">Capture fotos e adicione anotações.</p>
+        </header>
+
+        <!-- Mensagem de Erro/Status -->
+        <div id="status-message" class="hidden p-4 rounded-lg"></div>
+
+        <!-- Campos de Informação -->
+        <div class="bg-white p-6 rounded-lg shadow-md space-y-4">
+            <h2 class="text-xl font-semibold border-b pb-2">Informações do Relatório</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div><label class="block text-sm font-medium text-gray-700">Título</label><input type="text" id="tituloRelatorio" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"></div>
+                <div><label class="block text-sm font-medium text-gray-700">Disciplina</label><input type="text" id="disciplina" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"></div>
+                <div><label class="block text-sm font-medium text-gray-700">Prédio / Local</label><input type="text" id="predio" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"></div>
+                <div><label class="block text-sm font-medium text-gray-700">Data da Visita</label><input type="date" id="dataVisita" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"></div>
+                <div><label class="block text-sm font-medium text-gray-700">Responsável Doc.</label><input type="text" id="responsavelDoc" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"></div>
+                <div><label class="block text-sm font-medium text-gray-700">Responsável Obra</label><input type="text" id="responsavelObra" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"></div>
+            </div>
+            <div><label class="block text-sm font-medium text-gray-700">Detalhes Gerais</label><textarea id="detalhesGerais" rows="4" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"></textarea></div>
+            <button id="save-header-btn" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">Salvar Informações</button>
+        </div>
+
+        <!-- Câmera -->
+        <div class="bg-white p-6 rounded-lg shadow-md space-y-4">
+            <h2 class="text-xl font-semibold border-b pb-2">Capturar Foto</h2>
+            <div class="bg-gray-200 rounded-lg overflow-hidden border"><video id="video" class="w-full h-auto" playsinline autoplay muted>Câmera não disponível.</video></div>
+            <canvas id="photo-canvas" class="hidden"></canvas>
+            <div><label class="block text-sm font-medium text-gray-700">Anotações da Foto</label><textarea id="notes" rows="3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"></textarea></div>
+            <button id="add-photo-btn" class="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-md shadow-sm text-base font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"><i data-lucide="camera"></i> Adicionar Foto e Anotação</button>
+        </div>
+        
+        <!-- Galeria -->
+        <div class="bg-white p-6 rounded-lg shadow-md space-y-4">
+            <h2 class="text-xl font-semibold border-b pb-2">Registro Visual (<span id="item-count">0</span>)</h2>
+            <div id="items-preview-list" class="grid grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Ações -->
+        <div class="bg-white p-6 rounded-lg shadow-md space-y-4">
+             <h2 class="text-xl font-semibold border-b pb-2">Finalizar</h2>
+            <button id="generate-report-btn" class="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-md shadow-sm text-base font-medium text-white bg-gray-800 hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-700"><i data-lucide="file-text"></i> Gerar Relatório Final</button>
+            <button id="clear-report-btn" class="w-full flex justify-center items-center gap-2 py-2 px-4 border border-red-300 rounded-md shadow-sm text-sm font-medium text-red-700 bg-red-50 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"><i data-lucide="trash-2"></i> Limpar e Iniciar Novo</button>
+        </div>
+    </div>
+
+    <!-- Modal Relatório -->
+    <div id="report-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50 no-print">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-6xl max-h-[95vh] flex flex-col print-container">
+            <header class="flex justify-between items-center p-4 border-b no-print">
+                <h2 class="text-2xl font-semibold">Pré-visualização</h2>
+                <div class="flex gap-2">
+                    <button id="print-report-btn" class="flex items-center gap-2 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"><i data-lucide="printer"></i> Imprimir / Salvar PDF</button>
+                    <button id="close-modal-btn" class="p-2 rounded-full text-gray-500 hover:bg-gray-100"><i data-lucide="x"></i></button>
+                </div>
+            </header>
+            <div id="report-content" class="p-8 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        let inspectionData = { items: [] }; 
+        let stream; 
+        const STORAGE_KEY = 'photoReportData_v7_final';
+        // Link da imagem convertido para visualização
+        const LOGO_URL = "https://drive.google.com/uc?export=view&id=1hnpcHMBOP78kcx4epYaIzxIB6gpspQwf";
+
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('photo-canvas');
+        const notesInput = document.getElementById('notes');
+        const addPhotoBtn = document.getElementById('add-photo-btn');
+        const generateReportBtn = document.getElementById('generate-report-btn');
+        const clearReportBtn = document.getElementById('clear-report-btn');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const printReportBtn = document.getElementById('print-report-btn');
+        const saveHeaderBtn = document.getElementById('save-header-btn');
+        
+        const tituloRelatorioInput = document.getElementById('tituloRelatorio');
+        const disciplinaInput = document.getElementById('disciplina');
+        const predioInput = document.getElementById('predio');
+        const dataVisitaInput = document.getElementById('dataVisita');
+        const responsavelDocInput = document.getElementById('responsavelDoc');
+        const responsavelObraInput = document.getElementById('responsavelObra');
+        const detalhesGeraisInput = document.getElementById('detalhesGerais');
+        const itemsPreviewList = document.getElementById('items-preview-list');
+        const itemCountSpan = document.getElementById('item-count');
+        const reportModal = document.getElementById('report-modal');
+        const reportContent = document.getElementById('report-content');
+        const statusMessage = document.getElementById('status-message');
+
+        function showStatus(message, type = 'info') {
+            statusMessage.textContent = message;
+            statusMessage.classList.remove('hidden', 'bg-red-100', 'text-red-700', 'bg-green-100', 'text-green-700', 'bg-blue-100', 'text-blue-700');
+            if (type === 'error') statusMessage.classList.add('bg-red-100', 'text-red-700');
+            else if (type === 'success') statusMessage.classList.add('bg-green-100', 'text-green-700');
+            else statusMessage.classList.add('bg-blue-100', 'text-blue-700');
+            statusMessage.classList.remove('hidden');
+        }
+
+        async function initCamera() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showStatus("Erro: Câmera não suportada ou não segura (HTTPS).", 'error');
+                return;
+            }
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+            } catch (err) {
+                try { stream = await navigator.mediaDevices.getUserMedia({ video: true }); } 
+                catch (finalErr) { showStatus("Erro ao acessar câmera.", 'error'); return; }
+            }
+            video.srcObject = stream;
+            video.play();
+        }
+
+        function getInitialData() {
+            return { tituloRelatorio: '', disciplina: '', predio: '', dataVisita: '', responsavelDoc: '', responsavelObra: '', detalhesGerais: '', items: [] };
+        }
+        
+        function saveReportToLocalStorage() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(inspectionData)); } 
+            catch (e) { showStatus("Erro: Armazenamento cheio.", 'error'); }
+        }
+        
+        function loadReportFromLocalStorage() {
+            const savedData = localStorage.getItem(STORAGE_KEY);
+            if (savedData) {
+                try { inspectionData = JSON.parse(savedData); if (!inspectionData.items) inspectionData.items = []; } 
+                catch (e) { inspectionData = getInitialData(); }
+            } else { inspectionData = getInitialData(); }
+            
+            tituloRelatorioInput.value = inspectionData.tituloRelatorio || '';
+            disciplinaInput.value = inspectionData.disciplina || '';
+            predioInput.value = inspectionData.predio || '';
+            dataVisitaInput.value = inspectionData.dataVisita || '';
+            responsavelDocInput.value = inspectionData.responsavelDoc || '';
+            responsavelObraInput.value = inspectionData.responsavelObra || '';
+            detalhesGeraisInput.value = inspectionData.detalhesGerais || '';
+            renderItemsPreview();
+        }
+        
+        function renderItemsPreview() {
+            itemsPreviewList.innerHTML = ''; 
+            itemCountSpan.textContent = inspectionData.items.length;
+            if (inspectionData.items.length === 0) { itemsPreviewList.innerHTML = '<p class="text-gray-500 col-span-2">Nenhuma foto.</p>'; return; }
+            
+            inspectionData.items.forEach(item => {
+                const itemEl = document.createElement('div');
+                itemEl.className = 'relative group border rounded-lg overflow-hidden shadow-sm bg-white';
+                itemEl.setAttribute('data-id', item.id);
+                itemEl.innerHTML = `
+                    <div class="w-full aspect-square relative"><img src="${item.photo}" class="w-full h-full object-cover"></div>
+                    <div class="p-4 space-y-2">
+                        <p class="item-notes text-sm whitespace-pre-wrap">${item.notes || 'Sem anotação'}</p>
+                        <textarea class="item-edit-notes hidden w-full text-sm border rounded">${item.notes}</textarea>
+                        <div class="flex gap-2 pt-2">
+                            <button class="edit-item-btn text-xs text-blue-600 flex items-center gap-1"><i data-lucide="edit-2" class="w-3 h-3"></i> Editar</button>
+                            <button class="delete-item-btn text-xs text-red-600 ml-auto flex items-center gap-1"><i data-lucide="trash-2" class="w-3 h-3"></i> Excluir</button>
+                            <button class="save-item-btn hidden text-xs text-green-600 flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i> Salvar</button>
+                        </div>
+                    </div>`;
+                itemsPreviewList.appendChild(itemEl);
+            });
+            lucide.createIcons();
+            
+            itemsPreviewList.querySelectorAll('.edit-item-btn').forEach(btn => btn.addEventListener('click', (e) => {
+                const el = e.target.closest('[data-id]');
+                el.querySelector('.item-notes').classList.add('hidden');
+                el.querySelector('.item-edit-notes').classList.remove('hidden');
+                el.querySelector('.edit-item-btn').classList.add('hidden');
+                el.querySelector('.save-item-btn').classList.remove('hidden');
+            }));
+            itemsPreviewList.querySelectorAll('.save-item-btn').forEach(btn => btn.addEventListener('click', (e) => {
+                const el = e.target.closest('[data-id]');
+                const id = el.dataset.id;
+                const newNote = el.querySelector('.item-edit-notes').value;
+                const idx = inspectionData.items.findIndex(i => i.id === id);
+                if(idx > -1) {
+                    inspectionData.items[idx].notes = newNote;
+                    saveReportToLocalStorage();
+                    el.querySelector('.item-notes').textContent = newNote;
+                    el.querySelector('.item-notes').classList.remove('hidden');
+                    el.querySelector('.item-edit-notes').classList.add('hidden');
+                    el.querySelector('.edit-item-btn').classList.remove('hidden');
+                    el.querySelector('.save-item-btn').classList.add('hidden');
+                }
+            }));
+            itemsPreviewList.querySelectorAll('.delete-item-btn').forEach(btn => btn.addEventListener('click', handleDeleteItem));
+        }
+
+        async function handleAddPhoto(e) {
+            e.preventDefault();
+            if (!video.srcObject || video.videoWidth === 0) return;
+            addPhotoBtn.disabled = true;
+            addPhotoBtn.textContent = 'Processando...';
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const photoData = canvas.toDataURL('image/jpeg', 0.6); 
+            const notes = notesInput.value;
+            inspectionData.items.push({ id: crypto.randomUUID(), photo: photoData, notes: notes, timestamp: new Date().toISOString() });
+            saveReportToLocalStorage();
+            renderItemsPreview();
+            notesInput.value = '';
+            addPhotoBtn.disabled = false;
+            addPhotoBtn.innerHTML = '<i data-lucide="camera"></i> Adicionar Foto e Anotação';
+            lucide.createIcons();
+        }
+        
+        async function handleDeleteItem(e) {
+            if (confirm("Excluir item?")) {
+                const itemId = e.currentTarget.closest('[data-id]').dataset.id;
+                inspectionData.items = inspectionData.items.filter(item => item.id !== itemId);
+                saveReportToLocalStorage();
+                renderItemsPreview();
+            }
+        }
+        
+        async function handleSaveHeader() {
+            inspectionData.tituloRelatorio = tituloRelatorioInput.value;
+            inspectionData.disciplina = disciplinaInput.value;
+            inspectionData.predio = predioInput.value;
+            inspectionData.dataVisita = dataVisitaInput.value;
+            inspectionData.responsavelDoc = responsavelDocInput.value;
+            inspectionData.responsavelObra = responsavelObraInput.value;
+            inspectionData.detalhesGerais = detalhesGeraisInput.value;
+            saveReportToLocalStorage();
+            showStatus("Informações salvas.", 'success');
+        }
+
+        // === FUNÇÃO GERAR RELATÓRIO COM NUMERAÇÃO ===
+        function handleGenerateReport() {
+            reportContent.innerHTML = ''; 
+            const reportDate = new Date().toLocaleDateString('pt-BR');
+            const visitDate = inspectionData.dataVisita ? new Date(inspectionData.dataVisita).toLocaleDateString('pt-BR', {timeZone: 'UTC'}) : "Não informada";
+
+            // CÁLCULO DE PÁGINAS
+            const totalItems = inspectionData.items.length;
+            let totalPages = 1; // Sempre começa com 1
+            if (totalItems > 2) {
+                // Subtrai os 2 itens da primeira página, e divide o resto por 4
+                const remaining = totalItems - 2;
+                totalPages += Math.ceil(remaining / 4);
+            }
+            
+            let currentPage = 1;
+
+            // Helpers
+            const createFooter = (page, total) => `
+                <div class="page-footer">
+                    <span>Gerado em ${new Date().toLocaleString('pt-BR')}</span>
+                    <strong>Página ${page}/${total}</strong>
+                </div>`;
+            
+            const createGrid = (items) => {
+                let html = '<div class="report-grid">';
+                items.forEach((item) => {
+                    html += `
+                    <div class="report-item">
+                        <img src="${item.photo}" class="report-img-square">
+                        <p class="report-note">${item.notes || 'Sem anotação'}</p>
+                    </div>`;
+                });
+                html += '</div>';
+                return html;
+            };
+
+            // 1. PÁGINA 1
+            let html = `
+                <div class="print-page">
+                    <div class="text-center mb-6">
+                        <img src="${LOGO_URL}" alt="Logo" style="height: 70px; margin: 0 auto 10px; object-fit: contain;">
+                        <h1 class="text-2xl font-bold">Relatório Fotográfico</h1>
+                        <p class="text-gray-600">${inspectionData.tituloRelatorio || ""}</p>
+                    </div>
+                    <div class="mb-6 p-4 border rounded text-sm bg-gray-50">
+                        <div class="grid grid-cols-2 gap-4">
+                            <p><strong>Disciplina:</strong> ${inspectionData.disciplina}</p>
+                            <p><strong>Prédio:</strong> ${inspectionData.predio}</p>
+                            <p><strong>Visita:</strong> ${visitDate}</p>
+                            <p><strong>Emissão:</strong> ${reportDate}</p>
+                            <p><strong>Resp. Doc:</strong> ${inspectionData.responsavelDoc}</p>
+                            <p><strong>Resp. Obra:</strong> ${inspectionData.responsavelObra}</p>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <h3 class="font-bold mb-2">Detalhes Gerais</h3>
+                        <p class="text-sm border p-2 rounded bg-gray-50 whitespace-pre-wrap">${inspectionData.detalhesGerais || "Nenhum detalhe."}</p>
+                    </div>
+                    <h3 class="font-bold mb-4 border-b pb-2">Registro Fotográfico</h3>
+            `;
+
+            const firstPageItems = inspectionData.items.slice(0, 2);
+            if (firstPageItems.length > 0) {
+                html += createGrid(firstPageItems);
+            } else {
+                html += '<p class="text-center text-gray-500">Nenhuma foto.</p>';
+            }
+            
+            html += createFooter(currentPage, totalPages);
+            html += '</div>'; // Fecha Pag 1
+
+            // 2. PÁGINAS SEGUINTES
+            const remainingItems = inspectionData.items.slice(2);
+            
+            for (let i = 0; i < remainingItems.length; i += 4) {
+                currentPage++;
+                const chunk = remainingItems.slice(i, i + 4);
+                
+                html += '<div class="page-break"></div>';
+                html += '<div class="print-page" style="padding-top: 20px;">'; // padding top pra separar da quebra
+                // html += '<h3 class="font-bold mb-4 border-b">Registro Fotográfico (Cont.)</h3>'; // Removido a pedido
+                html += createGrid(chunk);
+                html += createFooter(currentPage, totalPages);
+                html += '</div>';
+            }
+
+            reportContent.innerHTML = html;
+            reportModal.classList.remove('hidden');
+        }
+        
+        async function handleClearReport() {
+            if (confirm("Limpar tudo?")) {
+                inspectionData = getInitialData();
+                saveReportToLocalStorage();
+                loadReportFromLocalStorage();
+            }
+        }
+
+        window.addEventListener('load', () => {
+            loadReportFromLocalStorage();
+            initCamera();
+            lucide.createIcons();
+            addPhotoBtn.addEventListener('click', handleAddPhoto);
+            saveHeaderBtn.addEventListener('click', handleSaveHeader);
+            generateReportBtn.addEventListener('click', handleGenerateReport);
+            clearReportBtn.addEventListener('click', handleClearReport);
+            closeModalBtn.addEventListener('click', () => reportModal.classList.add('hidden'));
+            printReportBtn.addEventListener('click', () => window.print());
+        });
+    </script>
+</body>
+</html>
